@@ -4,7 +4,7 @@
 
 All notable changes to this plugin. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.13.0 — 2026-12-14
 
 ### Changed (CPA v8 management API)
 - **Quota adapts to CPA's v8 management API automatically and works on old and new CPA alike.** CPA v8 adds the new `/v8/management` API; the old `/v0/management` one is deprecated and upstream announced its removal for 2027-01-01 08:00 Beijing time, after which a v0-only plugin's quota tab and badges would all fail (model routes and chats use `/v1` and are unaffected). Each account now tries v8 first (`/credentials`, `/credentials/models`, `/credentials/download`, `/requests/api-call`), falls back to v0 when the CPA has no v8, and remembers the API in use; after a CPA upgrade (v0 removed) or downgrade the next refresh switches by itself and logs it once. Only a missing route (404 / 405 / 410 / 501) tries the other API; a rejected management key (401/403) is never retried on it, so it costs no extra attempts against CPA's bad-key ban. The **Quota Data** row of the quota tab shows the API in use ("Management API v8 / v0").
