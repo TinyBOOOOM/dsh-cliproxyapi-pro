@@ -16,8 +16,25 @@
 - `antigravityModelWindows()` keys models by their public id (the `modelId` field is an internal placeholder), skips internal completion models (`isInternal`, `chat_*` / `tab_*`), and pools each family (Claude/GPT, Gemini Argon, other Gemini): one shared value becomes one prefix-matched family window (so Gemini ids the list omits still match); diverging values keep exact-id windows.
 - Gemini Argon: some plans (e.g. Google AI Pro) give Argon a quota of its own. An Argon group or an Argon bucket inside the Gemini group gets prefixes `["argon", "gemini-<version>-argon"]` taken from its name (only the group *name* decides a group's family; its description may list Argon among the Gemini models). The client's `credentialWindows()` lets an Argon model's own windows replace the `gemini`-prefixed pool; without them it shares that pool. Peek rows shorten Antigravity pool names to Claude/GPT, Gemini and Argon.
 - Matching a credential whose model list is unknown (CPA reports none while it is disabled): an Antigravity credential serves the union of its same-prefix Antigravity siblings' lists when any exists; otherwise the family heuristics apply, where a disabled Antigravity credential never claims Claude/GPT ids from its "Claude and GPT models" group alone.
-- Upstream tokens normally stay inside CPA via `$TOKEN$`; the one exception is Meta, whose endpoint needs the credential's `dca_token`: `meta` reads only that field from `/v0/management/auth-files/download` for one request and must never store, log or return it.
-- Any other credential with `supports_quota` goes through `pluginProbe` → `POST /v0/management/quota/fetch` (CPA's normalized `pluginapi.QuotaFetchResponse`, parsed by `groupedQuotaWindows()`).
+- Upstream tokens normally stay inside CPA via `$TOKEN$`; the one exception is Meta, whose endpoint needs the credential's `dca_token`: `meta` reads only that field from the credential download (`/v8/management/credentials/download`, v0 `/v0/management/auth-files/download`) for one request and must never store, log or return it.
+- Any other credential with `supports_quota` goes through `pluginProbe` (CPA's normalized `pluginapi.QuotaFetchResponse`, parsed by `groupedQuotaWindows()`): on v8 `POST /v8/management/plugins/<quota_plugin_id>/quota` with `{ auth_index }`, on v0 `POST /v0/management/quota/fetch` with `{ auth_index, provider }`. v8 serves only plugin quota routes and hides declarative `quota_probe`, so on v8 a flagged credential without `quota_plugin_id` is `unsupported` (no request).
+
+## Management API contracts (v8 / v0)
+
+CPA v8 serves the maintained `/v8/management` contract beside the deprecated, frozen `/v0/management` one, which upstream removes (announced for 2027-01-01 08:00 Beijing time); older CPA builds serve only v0. `MANAGEMENT_APIS` in `management.js` holds both route sets — v8 and v0 list credentials and run `api-call` through the same upstream handlers, so payloads are the same apart from fields v8 adds:
+
+| Use | v8 | v0 |
+|---|---|---|
+| List credentials | `GET /v8/management/credentials` | `GET /v0/management/auth-files` |
+| Credential models | `GET /v8/management/credentials/models?name=` | `GET /v0/management/auth-files/models?name=` |
+| Meta `dca_token` | `GET /v8/management/credentials/download?name=` | `GET /v0/management/auth-files/download?name=` |
+| Upstream quota | `POST /v8/management/requests/api-call` | `POST /v0/management/api-call` |
+| Plugin quota | `POST /v8/management/plugins/<quota_plugin_id>/quota` | `POST /v0/management/quota/fetch` |
+
+- Negotiation happens only on the credential listing, the first request of every cycle (`listCredentials()`): the contract the account answered last time (`st.api`, `{ origin, version }`, in memory, reset by an endpoint change) is tried first, otherwise v8; only a missing route (`ROUTE_MISSING_STATUSES`: 404 / 405 / 410 / 501, as CPA's own TUI client falls back) tries the other contract. Every later request of the cycle uses the answering contract (`ctx.api`, read through `managementApiOf()`; contexts without one use v0 paths).
+- A rejected key (401 / 403) proves the route exists and never tries the other contract, so a wrong key still costs CPA's ban counter one request per cycle. Network, timeout and 5xx failures end the cycle as before.
+- An upgrade that drops v0 or a downgrade that drops v8 switches by itself on the next cycle (one extra 404); the switch is logged once (`uses the CPA management API v8`), and snapshots expose `managementApi` (`"v8"` / `"v0"`, shown as "Management API v8" in the quota tab).
+- Tests: `tests/quota/management-api.test.mjs`; `scenarioHandler({ api: "v0" | "both" | "v8" })` in `tests/helpers/quota-harness.mjs` fakes each server generation.
 - Never add probes that spend money (e.g. CPA's paid-xAI chat-completion health check); background refresh uses a 30-minute cache interval and never retries quarantined credentials automatically.
 - When CPA adds a quota provider, compare against the management center first.
 
@@ -29,11 +46,11 @@
 |---|---|
 | `constants.js` | Timing (`QUOTA_TTL_MS`), upstream endpoints, provider labels |
 | `helpers.js` | Value normalization, quota windows, safe credential metadata |
-| `management.js` | `managementOrigin()`, `managementKeyRef()`, bounded management HTTP and model reads |
+| `management.js` | `managementOrigin()`, `managementKeyRef()`, `MANAGEMENT_APIS` (v8 / v0 route sets), `listCredentials()` contract negotiation, bounded management HTTP and model reads |
 | `parsers.js` | Upstream payloads → windows and plans (`groupedQuotaWindows()`) |
 | `matching.js` | `matchCredentials()` and snapshot `modelIndex` / `modelMatch` |
 | `probes/oauth.js` | codex, claude |
 | `probes/google.js` | antigravity, gemini-cli (Code Assist loading, fallback order) |
 | `probes/billing.js` | kimi, meta, xai, devin |
-| `probes/plugin.js` | `pluginProbe` → `POST /v0/management/quota/fetch` |
+| `probes/plugin.js` | `pluginProbe` → v8 `POST /v8/management/plugins/<quota_plugin_id>/quota` or v0 `POST /v0/management/quota/fetch`; `quotaPluginId()` |
 | `controller.js` | `createQuotaController()`: cycles, quarantine (`pausedCredentials`), generation fencing, snapshots |

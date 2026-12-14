@@ -348,6 +348,9 @@
                     : account.fetchedAt
                     ? fmt(t, "qUpdated", { time: agoText(t, account.fetchedAt, now) })
                     : t("qNeverUpdated"),
+                  account.managementApi === "v8" || account.managementApi === "v0"
+                    ? ` · ${fmt(t, "qManagementApi", { version: account.managementApi })}`
+                    : "",
                   account.enabled === false ? ` · ${t("qAccountDisabled")}` : "",
                   account.autoRefreshPaused === true ? ` · ${t("qAccountPaused")}` : ""
                 )

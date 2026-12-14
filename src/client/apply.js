@@ -5,23 +5,47 @@
       ctx.effect(() => ctx.locale.register(NS, { zh, en }), "dsh-cliproxyapi: dictionaries");
       const t = ctx.locale.bind(NS);
 
-      // Open / reveal generated files through DSH's own Session Remote (the
-      // same calls the document preview uses); the Host re-verifies each path.
-      // Desktop availability is asked once per activation.
+      // Open / reveal generated files through DSH's own desktop file Remote
+      // (the calls its document preview / open-in-app use); the Host
+      // re-verifies each path. Desktop availability is asked once per
+      // activation.
       let desktopAvailable = null;
-      // The generated Remote namespace is its own service, "remote.session".
-      const sessionRemote = () => {
+      // Each generated Remote namespace is its own service, "remote.<name>".
+      const remoteNamespace = (name) => {
         try {
-          return ctx.get?.("remote.session") ?? ctx.get?.("remote")?.session;
+          return ctx.get?.(`remote.${name}`) ?? ctx.get?.("remote")?.[name];
         } catch {
           return undefined;
         }
+      };
+      // DSH 0.2.3-alpha.3+ serves these from the `desktopFiles` namespace
+      // (canOpen / open / applications); earlier releases from `session`
+      // (canOpenWorkspacePath / openWorkspacePath / workspacePathApplications).
+      // Arguments and results are the same, so one adapter covers both.
+      const desktopRemote = () => {
+        const files = remoteNamespace("desktopFiles");
+        if (typeof files?.canOpen === "function") {
+          return {
+            canOpen: () => files.canOpen(),
+            applications: (request) => files.applications?.(request),
+            open: (request) => files.open?.(request),
+          };
+        }
+        const session = remoteNamespace("session");
+        if (typeof session?.canOpenWorkspacePath === "function") {
+          return {
+            canOpen: () => session.canOpenWorkspacePath(),
+            applications: (request) => session.workspacePathApplications?.(request),
+            open: (request) => session.openWorkspacePath?.(request),
+          };
+        }
+        return null;
       };
       // Run a follow-up slash command (edit / extend a video) in the session,
       // the way the composer does; its row appears in the conversation.
       const runCommand = async (sessionId, line) => {
         try {
-          const commands = ctx.get?.("remote.commands") ?? ctx.get?.("remote")?.commands;
+          const commands = remoteNamespace("commands");
           if (typeof commands?.execute !== "function" || typeof sessionId !== "string") return { ok: false };
           const result = await commands.execute(sessionId, line, []);
           if (result?.ok !== true || result.value === undefined) return { ok: false, text: result?.error?.message };
@@ -34,12 +58,12 @@
       const fileActions = {
         available() {
           if (desktopAvailable !== null) return desktopAvailable;
-          const remote = sessionRemote();
+          const remote = desktopRemote();
           // Not mounted yet: answer no for now and ask again next time.
-          if (typeof remote?.canOpenWorkspacePath !== "function") return Promise.resolve(false);
+          if (remote === null) return Promise.resolve(false);
           desktopAvailable = (async () => {
             try {
-              const result = await remote.canOpenWorkspacePath();
+              const result = await remote.canOpen();
               return result?.ok === true && result.value === true;
             } catch {
               desktopAvailable = null;
@@ -50,7 +74,7 @@
         },
         async applications(path) {
           try {
-            const result = await sessionRemote()?.workspacePathApplications?.({ path });
+            const result = await desktopRemote()?.applications({ path });
             return result?.ok === true && Array.isArray(result.value)
               ? result.value.filter((app) => app && typeof app.id === "string" && typeof app.name === "string")
               : null;
@@ -60,7 +84,7 @@
         },
         async open(path, action, application) {
           try {
-            const result = await sessionRemote()?.openWorkspacePath?.(
+            const result = await desktopRemote()?.open(
               action === "reveal" ? { path, action } : application === undefined ? { path } : { path, application }
             );
             return result?.ok === true;

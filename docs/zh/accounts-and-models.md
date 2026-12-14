@@ -49,6 +49,7 @@
 - 「替换文本」留空时使用默认值 `Custom Harness`，开场白变成 “You are an AI agent powered by Custom Harness.”，其他位置如 “the Custom Harness Web GUI” 也保持通顺；填入自定义文本后每个该短语都替换为它（例如 `Codex`）。该短语在提示词中按专有名词使用，自定义文本建议同样用不带冠词的名称。
 - 只改名称还不够：Google 是按内容综合判断，而不是简单的关键词过滤。DSH Web GUI 说明里的 “The browser provides no implicit DOM, route, or screenshot context.” 单独发送不会被拦，与前后文（“…they mean this GUI. … The client-plugin…”）连在一起就会 429。开关打开时这一句也会被删除（删除后前后文之间只留一个空格），删掉后完整提示词正常返回。代价只是模型少了“浏览器不提供隐式页面上下文”这条提示。
 - 改写在提示词组装的最后阶段（`system-prompt/assemble`）发生，覆盖提示词分节、运行时上下文分节和插值变量；**只在发往该账号的请求时生效**，其他账号和原生提供商不受影响。
+- DSH 0.3 起会在组装后按注册来源重新读取运行时上下文，插件会把改写过的可选上下文以 `<原名>#cliproxyapi-sanitized` 的名称重新提交，使净化结果保留下来（名称只用于界面归属，模型看到的仍是正文）。DSH 强制保留的必需上下文和「完整」提示词分节会被 DSH 原样恢复，插件无法改写。
 - 会话中已保存的历史提示词不改动：净化后的提示词只对新写入的提示词版本生效；需要旧会话完全替换时新开一个会话即可。
 
 ## 协议路由

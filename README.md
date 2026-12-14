@@ -20,7 +20,7 @@
 - **安全**：API Key 只保存在 DSH 凭证服务里，不写入任何配置文件。 [详解](https://github.com/TinyBOOOOM/dsh-cliproxyapi-pro/blob/main/docs/zh/storage-and-config.md)
 - **零依赖**：不依赖任何 npm 包，安装时无需构建，安装几秒完成。 [详解](https://github.com/TinyBOOOOM/dsh-cliproxyapi-pro/blob/main/docs/zh/development.md)
 
-适用于 DSH `0.2.0-rc.1` 及以上版本（含桌面版与 Web 版）。
+适用于 DSH `0.2.0-rc.1` 及以上版本（含桌面版与 Web 版），已在 DSH `0.3.0-rc.1` 上验证；新旧 DSH 接口差异由插件自动适配。
 
 ## 安装
 
@@ -74,7 +74,7 @@ dsh plugin --profile <profile 名称> add dsh-cliproxyapi-pro
 
 ## 快速上手
 
-1. **打开设置面板**：**设置** → 左侧导航的 **CLIProxyAPI** 页（账号、模型与协议都在这里）。插件自身的更新在左侧栏 **插件** → **CLIProxyAPI**，或 **设置** → **内置插件** → **CLIProxyAPI** 标签页，这两处只有更新功能。
+1. **打开设置面板**：**设置** → 左侧导航的 **CLIProxyAPI** 页（账号、模型与协议都在这里）。插件自身的更新在左侧栏 **插件** → **CLIProxyAPI**（DSH `0.2.2-rc.3` 之前的版本还有 **设置** → **内置插件** → **CLIProxyAPI** 标签页），这些位置只有更新功能。
 2. **添加账号**：点 **+ 添加账号**，填账号名称、**服务地址**（如 `http://127.0.0.1:8317`，不用加 `/v1`）和 **API Key**（本地免密的 CPA 可留空），点 **连接**。连接成功即创建并启用账号；失败时会显示原因，可修正后重试，或选「仍然添加（不启用）」。
 3. **选择模型**：在账号的 **模型** 标签里，CPA 上的全部模型已列出，并已按产品线勾好推荐模型（Claude Opus / Sonnet / Fable 等各取最新，参考默认开启、只下载不上传的[在线模型资料](https://github.com/TinyBOOOOM/dsh-cliproxyapi-pro/blob/main/docs/zh/accounts-and-models.md#推荐与选择建议)）。按需增减后点底部的 **保存并应用**。
 4. **开始使用**：回到对话框，打开模型选择器，就能在以账号名称命名的分组里看到这些模型。
@@ -113,7 +113,7 @@ CPA 就在本机默认端口 `8317` 且没有设置密钥时，什么都不用�
 
 ![添加账号表单（离线渲染）](https://raw.githubusercontent.com/TinyBOOOOM/dsh-cliproxyapi-pro/main/assets/screenshots/add-account.png)
 
-**8. 内置插件里的插件更新页**（1.6.0 实际截图）。**设置** → **内置插件** → **CLIProxyAPI** 标签页只有插件更新：检查更新与离线下载、检测到 DSH 插件市场后的「立即更新」、更新通道、下载区域，以及自动检查 / 自动下载 / 自动安装开关。图中已是稳定通道最新版本，所以「立即更新」不可用。
+**8. 内置插件里的插件更新页**（1.6.0 实际截图）。**设置** → **内置插件** → **CLIProxyAPI** 标签页（DSH `0.2.2-rc.3` 起已移除「内置插件」，相同内容在左侧栏 **插件** → **CLIProxyAPI** 页）只有插件更新：检查更新与离线下载、检测到 DSH 插件市场后的「立即更新」、更新通道、下载区域，以及自动检查 / 自动下载 / 自动安装开关。图中已是稳定通道最新版本，所以「立即更新」不可用。
 
 ![内置插件中的 CLIProxyAPI 更新页：版本状态、插件市场更新、通道、区域与自动开关](https://raw.githubusercontent.com/TinyBOOOOM/dsh-cliproxyapi-pro/main/assets/screenshots/updates.png)
 

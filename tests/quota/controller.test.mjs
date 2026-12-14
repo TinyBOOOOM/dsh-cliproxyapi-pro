@@ -32,8 +32,13 @@ describe("quota controller", () => {
     assert.equal(account.credentials.length, 4);
 
     // Every management request carries the management key and hits the origin without /v1.
-    for (const call of h.calls) {
+    // This fake is a pre-v8 CPA: the first cycle asks for v8 once (404), then stays on v0.
+    assert.equal(h.calls[0].url, "http://127.0.0.1:8317/v8/management/credentials");
+    assert.equal(account.managementApi, "v0");
+    for (const call of h.calls.slice(1)) {
       assert.ok(call.url.startsWith("http://127.0.0.1:8317/v0/management/"), call.url);
+    }
+    for (const call of h.calls) {
       assert.equal(call.headers.Authorization, `Bearer ${FAKE_KEY}`);
     }
 

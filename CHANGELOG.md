@@ -4,6 +4,21 @@
 
 本插件的所有重要变更。版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## 未发布
+
+### 变更（CPA v8 管理接口）
+- **额度功能自动适配 CPA v8 管理接口，新旧 CPA 都能用。** CPA v8 提供新的 `/v8/management` 接口，旧的 `/v0/management` 已弃用，上游公告于 2027-01-01 08:00（北京时间）下线；下线后，只认 v0 的旧插件额度页和额度标识会全部失败（模型路由和对话走 `/v1`，不受影响）。现在每个账号先尝试 v8（`/credentials`、`/credentials/models`、`/credentials/download`、`/requests/api-call`），CPA 没有 v8 时自动改用 v0，并记住所用接口；CPA 升级（v0 下线）或降级后，下一轮刷新自动切换并在日志中记录一次。只有「接口不存在」（404 / 405 / 410 / 501）才会换另一套接口；管理密钥被拒（401/403）不会再换接口重试，不额外消耗 CPA 的错误密钥封禁次数。额度页「额度数据」一行显示当前使用的「管理接口 v8 / v0」。
+- **CPA 插件渠道的额度在 v8 上改走 `/v8/management/plugins/<quota_plugin_id>/quota`。** v8 没有 `quota/fetch`，凭证列表改为给出 `quota_plugin_id`；旧版 CPA 仍走 `/v0/management/quota/fetch`。v8 不再执行凭证文件里声明式的 `quota_probe`，因此在 v8 上只写了 `quota_probe`、没有装额度插件的凭证显示为不支持额度，不会发出请求。
+
+### 修复（DSH 0.3 适配）
+已在 DSH `0.3.0-rc.1` 上逐项核对 DSH 升级指南涉及的接口；新接口按能力检测启用，旧版 DSH（`0.2.0-rc.1` 起）继续走原来的路径。
+- **生成图片 / 视频的「打开方式」「在文件夹中显示」恢复可用。** DSH 0.2.3-alpha.3 起桌面文件操作从 `session` Remote 移到 `desktopFiles`（`canOpen` / `open` / `applications`），原先这些菜单项在新版 DSH 上一律不显示。现在优先使用 `desktopFiles`，旧版 DSH 仍用 `session` 的旧方法。
+- **提示词净化在 DSH 0.3 上重新覆盖运行时上下文。** DSH 0.3 在组装后会按注册来源重新读取运行时上下文，净化过的上下文正文被原样恢复（例如「Current DeepSeek Harness implementation checkout」一行）。现在改写过的可选上下文以 `<原名>#cliproxyapi-sanitized` 名称重新提交，从而保留净化结果；DSH 强制保留的必需上下文与「完整」提示词分节仍由 DSH 原样恢复，无法改写。步骤未带模型选择时，回退读取 Agent 自身的提供商。
+- **子代理调用 `generate_media` 时的确认与视频秒数重新归到根会话。** DSH 移除了代理注册表的 `isOwnedBy()`，原先子代理会向自己的会话发起确认（被 DSH 以委派调用拒绝，确认总是失败），秒数也记在子会话上。现在使用 `ctx.subagents.rootOf()` 找到根会话，无法解析时仍按拒绝处理。
+- **通过受信任远程地址访问时，设置页的保存等 POST 请求不再返回 403。** DSH 0.2.2-rc.2 起由宿主的 `connection.admit()` 校验请求来源并不再公开 `trustedHosts`，插件自己的地址白名单因此只剩本机地址。现在宿主负责准入时不再重复检查 Host 名称，同源 / 跨站检查保持不变；仍公开 `trustedHosts` 的旧版 DSH 继续使用原白名单。
+- 会话状态事件的监听器出错时，日志逐条列出 DSH 0.2.3-alpha.3 起合并抛出的 `AggregateError` 中的每个错误。
+- 文档：DSH 0.2.2-rc.3 起移除了「设置 → 内置插件」，插件更新页只在左侧栏 **插件** → **CLIProxyAPI**；旧版 DSH 上的标签页保持不变。
+
 ## 1.12.1 — 2026-11-18
 
 ### 变更

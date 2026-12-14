@@ -80,16 +80,37 @@ const MODELS = {
   "ag.json": [{ id: "gemini-4-pro" }],
 };
 
+/** v8 management route → the v0 route a pre-v8 CPA serves for it (same handlers upstream). */
+const V8_TO_V0 = {
+  "/v8/management/credentials": "/v0/management/auth-files",
+  "/v8/management/credentials/models": "/v0/management/auth-files/models",
+  "/v8/management/credentials/download": "/v0/management/auth-files/download",
+  "/v8/management/requests/api-call": "/v0/management/api-call",
+};
+
+/**
+ * Maps a request path onto the v0 names a scenario answers, per server
+ * generation: `"v0"` (pre-v8 CPA, default), `"both"` (CPA v8 still serving the
+ * deprecated v0 routes) or `"v8"` (v0 removed). `null` = no such route (404).
+ */
+function servedPath(pathname, api = "v0") {
+  if (pathname.startsWith("/v8/")) return api === "v0" ? null : V8_TO_V0[pathname] ?? pathname;
+  if (pathname.startsWith("/v0/")) return api === "v8" ? null : pathname;
+  return pathname;
+}
+
 function scenarioHandler(overrides = {}) {
   return (url, body) => {
     const u = new URL(url);
-    if (u.pathname === "/v0/management/auth-files") return overrides.authFiles?.() ?? json(200, AUTH_FILES);
-    if (u.pathname === "/v0/management/auth-files/models") {
+    const path = servedPath(u.pathname, typeof overrides.api === "function" ? overrides.api() : overrides.api);
+    if (path === null) return json(404, {});
+    if (path === "/v0/management/auth-files") return overrides.authFiles?.() ?? json(200, AUTH_FILES);
+    if (path === "/v0/management/auth-files/models") {
       const name = u.searchParams.get("name");
       if (overrides.models !== undefined) return overrides.models(name);
       return json(200, { models: MODELS[name] ?? [] });
     }
-    if (u.pathname === "/v0/management/api-call") {
+    if (path === "/v0/management/api-call") {
       if (overrides.apiCall !== undefined) {
         const result = overrides.apiCall(body);
         if (result !== undefined) return result;
@@ -154,4 +175,4 @@ function upstream(body) {
 
 const credentialById = (account, id) => account.credentials.find((c) => c.id === id);
 
-export { FAKE_KEY, UPSTREAM_TOKEN, START, json, apiOk, harness, AUTH_FILES, MODELS, scenarioHandler, upstream, credentialById };
+export { FAKE_KEY, UPSTREAM_TOKEN, START, json, apiOk, harness, AUTH_FILES, MODELS, scenarioHandler, servedPath, upstream, credentialById };

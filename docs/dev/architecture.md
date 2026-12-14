@@ -5,9 +5,9 @@
 | Surface | Where |
 |---|---|
 | Host plugin (Cordis, ESM) | `lib/index.js` — exports `name`, `inject`, `apply` |
-| Web UI client module | `lib/client.js` — account/model page in the `settings.section` slot (Settings left nav, id `cliproxyapi`); update-only page in `plugins.bundle.config` and `settings.plugins.tab` |
+| Web UI client module | `lib/client.js` — account/model page in the `settings.section` slot (Settings left nav, id `cliproxyapi`); update-only page in `plugins.bundle.config` and, on DSH before 0.2.2-rc.3, `settings.plugins.tab` |
 | Offline updater (internal ESM) | `lib/updater/` — preferences, channel/region checks, verified offline package downloads; never installs |
-| Quota engine (internal ESM) | `lib/quota/` — CPA management API (auth-files, per-credential models, upstream quota via api-call), 30-minute cache, model → credential matching; management keys only through credentials refs `CLI_PROXY_MANAGEMENT_KEY[_<ID>]` |
+| Quota engine (internal ESM) | `lib/quota/` — CPA management API, v8 contract preferred with automatic v0 fallback (credentials, per-credential models, upstream quota via api-call), 30-minute cache, model → credential matching; management keys only through credentials refs `CLI_PROXY_MANAGEMENT_KEY[_<ID>]` |
 | Quota HTTP routes | `/api/dsh-cliproxyapi/quota/{status,refresh,save}` |
 | Media engine (internal ESM) | `lib/media/` — chat / image / video classification, `media-settings.json` preferences, `media-sessions.json` per-session picks, run records and recent outputs, `media-jobs.json` video jobs, image generation / editing, video submit / poll / download, output files, read-only diagnostic (design: `docs/design/media-generation.md`, repository only) |
 | Media HTTP routes | `/api/dsh-cliproxyapi/media/{status,save,diagnose,session,session/save,file,command,confirm}` |
@@ -76,6 +76,7 @@ The Host entry `lib/index.js` only re-exports; behavior lives in these modules (
 6. **Runtime Synchronizer** — `CpaRuntime` (one per account: discover → build → diff-write routes → follow default model), `serializeSettings()`, `createCpaController()` (owns account runtimes and state; all account UI/command/HTTP operations go through it).
 7. **HTTP Gate** — `admitRequest()` enforces host connection policy, loopback/trusted host, same-origin for POST. `admitUpdateRequest()` additionally requires a Host and, when an `Origin` is present, the same authority under the Origin's own `http(s)` scheme (the host connection fence's rule).
 A missing `Origin` is allowed: the DSH desktop shell (`forwardWebRequest` in the desktop main process) strips `origin`, `host` and `sec-fetch-site` before forwarding page requests with its session cookie, so requiring it rejects every desktop update POST (the 1.5.1 "check fails" bug; dshmarket hit the same, its #648).
+On DSH ≥ 0.2.2-rc.2 every route defaults to `auth: 'required'` and the Host admits it through `connection.admit()` (cookie plus its own Host/Origin fence) before the handler runs; that Host no longer publishes `connection.trustedHosts`, so the local Host-name allowlist applies only when a Host still publishes the list. The same-origin / cross-site checks always run.
 8. **Mount Once Guard** — prevents double activation across HMR generations.
 9. **Plugin Apply** — wires state file, credentials, timers, commands and HTTP routes to the controller, plus an independent updater and its disposed startup/6-hour schedule.
 
@@ -100,3 +101,19 @@ A missing `Origin` is allowed: the DSH desktop shell (`forwardWebRequest` in the
   Without the market, the host updater checks and downloads only, and the displayed command is inert text for the user to run after closing DSH.
 - **Manifest.** The DSH version range is top-level `engines.dsh` (DSH evaluates it with prereleases included).
   Keep `exports` (`.`, `./client`, `./locale/*.json`, `./icon`, `./cordis.patch.yml`, `./package.json`) and `files` in sync with every shipped file. `lib/updater/`, `lib/quota/` and `lib/media/` are internal relative imports, shipped in `files`, not public package exports.
+
+## DSH version adaptation
+
+One code path serves every DSH release that `engines.dsh` accepts (verified on 0.3.0-rc.1). New Host / Client surfaces are feature-detected and the old ones stay as fallbacks; tests fake both shapes (`tests/host/dsh-0-3-compat.test.mjs`, `tests/client/file-actions.test.mjs`). When a DSH upgrade guide changes a surface below, add the new path beside the old one rather than replacing it.
+
+| Surface | Newer DSH | Older DSH |
+|---|---|---|
+| Desktop file actions (client) | `remote.desktopFiles` `canOpen` / `applications` / `open` (≥ 0.2.3-alpha.3) | `remote.session` `canOpenWorkspacePath` / `workspacePathApplications` / `openWorkspacePath` |
+| Root agent of a subagent | `ctx.subagents.rootOf(agent)` (≥ 0.2.1-rc.3) | `agents.list()` / `isOwnedBy()` walk |
+| Prompt-sanitizer contexts | `systemPrompt.refreshContext()` re-reads registered contexts after the waterfall (0.3): changed optional contexts are renamed `<name>#cliproxyapi-sanitized` (`contextDetacher()`); required contexts keep their names | in-place rewrite |
+| Step provider | `context.modelSelection.provider`, else `context.agent.options.provider` (`assemblyProvider()`) | same |
+| POST Host-name check | Host `connection.admit()` (≥ 0.2.2-rc.2) | local `connection.trustedHosts` allowlist |
+| `ctx.emit` failures | `AggregateError` of listener errors (≥ 0.2.3-alpha.3), each logged | single error |
+| Plugins tab | removed (≥ 0.2.2-rc.3); its `slots.inject()` never fires | `settings.plugins.tab` |
+
+The CPA side is negotiated the same way: the quota engine prefers CPA's `/v8/management` contract and falls back to `/v0/management` per account, switching when either disappears ([quota engine](quota.md#management-api-contracts-v8--v0)).

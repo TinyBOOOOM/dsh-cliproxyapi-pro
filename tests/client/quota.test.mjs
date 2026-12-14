@@ -379,6 +379,23 @@ describe("quota client", () => {
     }
   });
 
+  it("shows the negotiated CPA management API in both languages", () => {
+    for (const [language, label] of [["zh", "管理接口 v8"], ["en", "Management API v8"]]) {
+      const h = clientHarness();
+      const t = (key) => h[language][key] ?? key;
+      const data = structuredClone(quotaData);
+      const store = { getSnapshot: () => ({ data, loading: false, error: null, busy: null }) };
+      const sub = () => nodes(h.QuotaPanel({ t, store, accountId: "default" }), (n) => n.props.className === "dcpa-q-sub").map(content).join(" ");
+      delete data.accounts[0].managementApi;
+      assert.ok(!sub().includes(label.replace("v8", "")), "unknown contract: no label");
+      data.accounts[0].managementApi = "v8";
+      assert.ok(sub().includes(label));
+      data.accounts[0].managementApi = "v0";
+      assert.ok(sub().includes(label.replace("v8", "v0")));
+      assert.match(t("qRefreshPolicy"), /v8.*v0/);
+    }
+  });
+
   function pollingStore(fetch) {
     const timers = new Map();
     let id = 0;

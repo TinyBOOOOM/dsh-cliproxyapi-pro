@@ -22,7 +22,7 @@ Tests live under `tests/<area>/*.test.mjs`: `host`, `media`, `quota`, `updater`,
 
 | Directory | Covers |
 |---|---|
-| `tests/host/` | Config/state units, multi-account controller (`harness()` in `tests/helpers/host-harness.mjs`), connection tests, media catalog/routes, image/video jobs, video edit, agent tool and consent, interpretation, recommendations and online model info (activation fakes in `tests/helpers/host-mount.mjs`, `host-catalog.mjs`, `host-consent.mjs`; recorded catalogs in `tests/helpers/fixtures/` via `model-fixtures.mjs`) |
+| `tests/host/` | Config/state units, multi-account controller (`harness()` in `tests/helpers/host-harness.mjs`), connection tests, media catalog/routes, image/video jobs, video edit, agent tool and consent, interpretation, recommendations and online model info, DSH-version compatibility fakes (`dsh-0-3-compat.test.mjs`: sanitizer context renaming, `subagents.rootOf()`, Host admission) (activation fakes in `tests/helpers/host-mount.mjs`, `host-catalog.mjs`, `host-consent.mjs`; recorded catalogs in `tests/helpers/fixtures/` via `model-fixtures.mjs`) |
 | `tests/media/` | Media engine units (`tests/helpers/media-images.mjs`) |
 | `tests/quota/` | Quota helpers and controller (`tests/helpers/quota-harness.mjs`) |
 | `tests/updater/` | Updater preferences, SemVer, registries, package verification, downloads, update HTTP routes (`tests/helpers/updater-*.mjs`) |

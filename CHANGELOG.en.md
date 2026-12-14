@@ -4,6 +4,21 @@
 
 All notable changes to this plugin. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed (CPA v8 management API)
+- **Quota adapts to CPA's v8 management API automatically and works on old and new CPA alike.** CPA v8 adds the new `/v8/management` API; the old `/v0/management` one is deprecated and upstream announced its removal for 2027-01-01 08:00 Beijing time, after which a v0-only plugin's quota tab and badges would all fail (model routes and chats use `/v1` and are unaffected). Each account now tries v8 first (`/credentials`, `/credentials/models`, `/credentials/download`, `/requests/api-call`), falls back to v0 when the CPA has no v8, and remembers the API in use; after a CPA upgrade (v0 removed) or downgrade the next refresh switches by itself and logs it once. Only a missing route (404 / 405 / 410 / 501) tries the other API; a rejected management key (401/403) is never retried on it, so it costs no extra attempts against CPA's bad-key ban. The **Quota Data** row of the quota tab shows the API in use ("Management API v8 / v0").
+- **CPA plugin-channel quota uses `/v8/management/plugins/<quota_plugin_id>/quota` on v8.** v8 has no `quota/fetch` and lists a `quota_plugin_id` per credential instead; older CPA keeps `/v0/management/quota/fetch`. v8 no longer runs declarative `quota_probe` blocks from credential files, so on v8 a credential with only a `quota_probe` and no quota plugin shows as having no quota endpoint and sends no request.
+
+### Fixed (DSH 0.3 adaptation)
+Every surface named by the DSH upgrade guides was checked against DSH `0.3.0-rc.1`; new interfaces are feature-detected and older DSH (from `0.2.0-rc.1`) keeps the previous paths.
+- **"Open with" and "Show in folder" work again for generated images and videos.** Since DSH 0.2.3-alpha.3 desktop file actions moved from the `session` Remote to `desktopFiles` (`canOpen` / `open` / `applications`), so these menu items were hidden on newer DSH. `desktopFiles` is now preferred; older DSH still uses the old `session` methods.
+- **Prompt sanitizing covers runtime contexts again on DSH 0.3.** DSH 0.3 re-reads runtime contexts from their registered providers after assembly, which restored the raw text of sanitized contexts (for example the "Current DeepSeek Harness implementation checkout" line). Rewritten optional contexts are now re-submitted under the name `<name>#cliproxyapi-sanitized`, so the sanitized text survives; required contexts and a "complete" prompt section are still restored verbatim by DSH and cannot be rewritten. When a step carries no model selection, the Agent's own provider is used.
+- **Consent and video seconds for `generate_media` called by a subagent go to the root session again.** DSH removed the agent registry's `isOwnedBy()`, so a subagent asked its own session (which DSH refuses as delegated, failing every confirmation) and its seconds were charged to the child session. The root now comes from `ctx.subagents.rootOf()`; an unresolvable caller is still refused.
+- **Saving settings over a trusted remote address no longer returns 403.** Since DSH 0.2.2-rc.2 the Host admits requests through `connection.admit()` and no longer publishes `trustedHosts`, which shrank the plugin's own Host allowlist to loopback. When the Host admits requests, the plugin no longer repeats the Host-name check; same-origin / cross-site checks are unchanged, and older DSH that still publishes `trustedHosts` keeps the allowlist.
+- When session-status listeners fail, the log lists every error inside the `AggregateError` DSH 0.2.3-alpha.3+ throws.
+- Docs: DSH 0.2.2-rc.3 removed **Settings → Built-in plugins**, so the update page lives on sidebar **Plugins** → **CLIProxyAPI**; the tab is unchanged on older DSH.
+
 ## 1.12.1 — 2026-11-18
 
 ### Changed
