@@ -4,7 +4,7 @@
 
 All notable changes to this plugin. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.14.0 — 2026-12-17
 
 ### Added
 - **New Tool Name Repair (compat) switch on the Connection tab, off by default.** CPA renames the tools it sends to Claude to `mcp__<server>__<word>_<tool>`; when the model drops the prefix (writing `lawn_pwsh` for `pwsh`), DSH reports "unknown tool" and the turn costs an extra request. When on, such names in this account's model output are changed back to the real tool before DSH records or runs the call: only when the name is undeclared and dropping one leading word leaves exactly a declared tool; each repair is logged.
