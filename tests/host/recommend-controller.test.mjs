@@ -77,6 +77,42 @@ describe("recommendations in the account controller", () => {
     assert.deepEqual(view.discovered.onlineLimits, ["contextWindow", "maxTokens"]);
   });
 
+  it("keeps every output limit below its context window", async () => {
+    // Catalogs sometimes list the window as the output limit (gemini-4-carbon-high: 1048576 / 1048576),
+    // which DSH compaction refuses ("leaving no message budget").
+    const lookup = (model) => (model.id === "gem-online" ? { exact: true, output: 65_536 } : undefined);
+    const fetch = async (url) => {
+      const body = String(url).includes("client_version=pi")
+        ? {
+            models: [
+              { slug: "gem-equal", context_window: 1_048_576, max_tokens: 1_048_576 },
+              { slug: "gem-online", context_window: 1_048_576, max_output_tokens: 2_000_000 },
+              { slug: "no-window", max_tokens: 300_000 },
+              { slug: "fine", context_window: 200_000, max_tokens: 128_000 },
+              { slug: "tight", context_window: 200_000, max_tokens: 64_000 },
+            ],
+          }
+        : { data: [{ id: "gem-equal" }, { id: "gem-online" }, { id: "no-window" }, { id: "fine" }, { id: "tight" }] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    };
+    const h = harness(
+      { accounts: [{ id: "default", baseURL: "http://x.test", selectedModels: [], modelOverrides: { tight: { contextWindow: 32_768, maxTokens: 40_000 } } }] },
+      {},
+      { fetch, modelInfo: fakeModelInfo({ lookup }) }
+    );
+    await h.controller.refreshAll();
+    const profiles = Object.fromEntries(Object.values(h.providers).flatMap((r) => r.models).map((m) => [m.id, m]));
+    assert.equal(profiles["gem-equal"].maxTokens, 64_000, "an output limit equal to the window falls back to the default");
+    assert.equal(profiles["gem-online"].maxTokens, 65_536, "an unusable catalog value lets exact online info fill it");
+    assert.equal(profiles["no-window"].contextWindow, 262_144);
+    assert.equal(profiles["no-window"].maxTokens, 64_000, "the default window bounds a catalog output limit too");
+    assert.equal(profiles.fine.maxTokens, 128_000, "a usable catalog value is kept as listed");
+    assert.equal(profiles.tight.maxTokens, 16_384, "an override above its own window is kept to half the window");
+    for (const p of Object.values(profiles)) assert.ok(p.maxTokens < p.contextWindow, `${p.id} leaves room for input`);
+    const view = (await h.controller.statusPayload()).accounts[0].status.allModels.find((m) => m.id === "gem-equal");
+    assert.equal(view.maxTokens, 64_000, "the Models tab shows what the route receives");
+  });
+
   it("keeps the global switch in the state file and reports toggles", async () => {
     assert.equal(normalizeState({ accounts: [] }).onlineModelInfo, true, "on unless switched off");
     assert.equal(normalizeState({ onlineModelInfo: false, accounts: [] }).onlineModelInfo, false);

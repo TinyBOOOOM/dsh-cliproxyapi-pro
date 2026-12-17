@@ -30,6 +30,7 @@
       const [excludePrefix, setExcludePrefix] = useState("");
       const [sanitizePrompt, setSanitizePrompt] = useState(false);
       const [sanitizePromptReplacement, setSanitizePromptReplacement] = useState("");
+      const [repairToolNames, setRepairToolNames] = useState(false);
       const [refreshIntervalSeconds, setRefreshIntervalSeconds] = useState("300");
       const [probeTimeoutMs, setProbeTimeoutMs] = useState("5000");
 
@@ -43,6 +44,7 @@
         excludePrefix: c.excludePrefix ?? "",
         sanitizePrompt: c.sanitizePrompt === true,
         sanitizePromptReplacement: c.sanitizePromptReplacement ?? "",
+        repairToolNames: c.repairToolNames === true,
         refreshIntervalSeconds: String(global?.refreshIntervalSeconds ?? 300),
       });
 
@@ -59,6 +61,7 @@
         setExcludePrefix(saved.excludePrefix);
         setSanitizePrompt(saved.sanitizePrompt);
         setSanitizePromptReplacement(saved.sanitizePromptReplacement);
+        setRepairToolNames(saved.repairToolNames);
         setRefreshIntervalSeconds(saved.refreshIntervalSeconds);
         setProbeTimeoutMs(String(global?.probeTimeoutMs ?? 5000));
         setApiKeyDraft("");
@@ -105,6 +108,7 @@
         excludePrefix: excludePrefix.trim(),
         sanitizePrompt,
         sanitizePromptReplacement,
+        repairToolNames,
         // Before the first catalog is seen, an empty draft is not a choice:
         // leave the selection unset so the first probe can recommend one.
         ...(selectedIds.size > 0 || (account.status?.allModels?.length ?? 0) > 0
@@ -175,6 +179,7 @@
         excludePrefix,
         sanitizePrompt,
         sanitizePromptReplacement,
+        repairToolNames,
         refreshIntervalSeconds,
       };
       const dirty =
@@ -459,6 +464,23 @@
             disabled: !sanitizePrompt,
             onChange: (e) => setSanitizePromptReplacement(e.target.value),
           })
+        ),
+        h(
+          FieldRow,
+          { t, label: t("repairToolNamesLabel"), help: t("repairToolNamesHint"), htmlFor: `dcpa-repair-tools-${account.id}` },
+          h(
+            "button",
+            {
+              id: `dcpa-repair-tools-${account.id}`,
+              type: "button",
+              role: "switch",
+              className: "dcpa-switch",
+              "aria-checked": repairToolNames,
+              "aria-label": t("repairToolNamesLabel"),
+              onClick: () => setRepairToolNames((v) => !v),
+            },
+            h("span", { className: "dcpa-switch-thumb" })
+          )
         ),
         h(
           FieldRow,

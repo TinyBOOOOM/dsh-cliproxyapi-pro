@@ -87,7 +87,7 @@ describe("online model info parsing", () => {
     const known = model("x", { contextWindow: 200_000, maxTokens: 64_000 });
     assert.equal(withOnlineLimits(known, info), known, "catalog values always win");
     assert.equal(withOnlineLimits(model("x"), { ...info, exact: false }).contextWindow, undefined, "loose matches never set limits");
-    assert.equal(withOnlineLimits(model("x"), { exact: true, context: 8000, output: 32000 }).maxTokens, 8000, "never above the context window");
+    assert.equal(withOnlineLimits(model("x"), { exact: true, context: 8000, output: 32000 }).maxTokens, 4000, "always below the context window, leaving room for input");
   });
 });
 

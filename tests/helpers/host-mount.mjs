@@ -20,7 +20,7 @@ export async function settledRun(m, sessionId, commandId) {
   throw new Error("the run did not settle");
 }
 
-export function mountPlugin({ state, fetchImpl, extraServices = {}, files = {}, dir: reuseDir, generation = true }) {
+export function mountPlugin({ state, fetchImpl, extraServices = {}, files = {}, dir: reuseDir, generation = true, piAiSchema }) {
   const dir = reuseDir ?? mkdtempSync(join(tmpdir(), "cpa-mount-"));
   const stateDir = join(dir, ".dsh-cliproxyapi");
   mkdirSync(stateDir, { recursive: true });
@@ -47,7 +47,8 @@ export function mountPlugin({ state, fetchImpl, extraServices = {}, files = {}, 
   globalThis.fetch = fetchImpl;
   const ctx = {
     settings: {
-      describe: () => [{ ns: "llm-pi-ai", value: { providers } }],
+      // `piAiSchema` stands in for the live pi-ai Config schema (route field detection).
+      describe: () => [{ ns: "llm-pi-ai", value: { providers }, ...(piAiSchema === undefined ? {} : { schema: piAiSchema }) }],
       mutate: async (_ns, ops) => {
         for (const op of ops) {
           if (op.op === "set") providers[op.path[1]] = op.value;

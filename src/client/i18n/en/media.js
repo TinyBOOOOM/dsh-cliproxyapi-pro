@@ -6,7 +6,7 @@
       mediaImageGroup: "Image models",
       mediaVideoGroup: "Video models",
       mediaNone: "No image or video models were recognized in this account's catalog.",
-      mediaNoCatalog: "This account's catalog has not been read yet. Connect CPA on the Connection tab, or probe now from the ⋯ menu next to the title.",
+      mediaNoCatalog: "This account's catalog has not been read yet. Connect CPA on the Connection tab, or click Probe & Refresh next to the title.",
       mediaEnabledLabel: "Offer {model} for generation",
       mediaKindFor: "Kind of {model}",
       mediaKindLabel: "Kind",

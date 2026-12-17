@@ -386,6 +386,19 @@
           h(
             "div",
             { className: "dcpa-q-actions" },
+            h(
+              "button",
+              {
+                type: "button",
+                className: "dcpa-q-btn dcpa-refresh-btn",
+                "data-variant": "outline",
+                "data-busy": syncing ? "true" : undefined,
+                disabled: busy !== null,
+                onClick: () => void actions.refresh(account.id),
+              },
+              h(REFRESH_ICON),
+              syncing ? t("refreshingBtn") : t("refreshBtn")
+            ),
             h("span", { className: "dcpa-q-sub" }, t("enableShort")),
             h(InfoTip, { t, text: t("enabledHint") }),
             h(
@@ -426,20 +439,6 @@
                         type: "button",
                         role: "menuitem",
                         className: "dcpa-menu-item",
-                        disabled: busy !== null,
-                        onClick: () => {
-                          setMenuOpen(false);
-                          void actions.refresh(account.id);
-                        },
-                      },
-                      syncing ? t("refreshingBtn") : t("refreshBtn")
-                    ),
-                    h(
-                      "button",
-                      {
-                        type: "button",
-                        role: "menuitem",
-                        className: "dcpa-menu-item",
                         "data-variant": "danger",
                         disabled: busy !== null,
                         onClick: () => {
@@ -455,7 +454,25 @@
           )
         ),
         !enabled ? h("p", { className: "dcpa-q-msg" }, t("disabledHint")) : null,
-        st.error ? h("p", { className: "dcpa-q-msg", "data-tone": "error", role: "alert" }, st.error) : null,
+        st.error
+          ? h(
+              "div",
+              { className: "dcpa-acct-error" },
+              h("p", { className: "dcpa-q-msg", "data-tone": "error", role: "alert" }, st.error),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "dcpa-q-btn",
+                  "data-variant": "outline",
+                  disabled: busy !== null,
+                  onClick: () => void actions.refresh(account.id),
+                },
+                h(REFRESH_ICON),
+                syncing ? t("refreshingBtn") : t("retryProbeBtn")
+              )
+            )
+          : null,
         h(
           "div",
           { className: "dcpa-q-seg dcpa-acct-tabs", role: "tablist", "aria-label": t("tabsLabel") },

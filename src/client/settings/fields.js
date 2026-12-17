@@ -7,6 +7,20 @@
     // The bubble's start edge sits this far before the button (matches the CSS).
     const TIP_INSET = 8;
 
+    /** Circular-arrow glyph for the account header's probe & refresh button. */
+    const REFRESH_ICON = () =>
+      h(
+        "svg",
+        { width: 14, height: 14, viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", className: "dcpa-refresh-icon" },
+        h("path", {
+          d: "M13.25 8a5.25 5.25 0 1 1-1.54-3.71M13.25 2.5v2.75H10.5",
+          stroke: "currentColor",
+          strokeWidth: 1.3,
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+        })
+      );
+
     function tipView() {
       return typeof window === "undefined" ? null : window;
     }

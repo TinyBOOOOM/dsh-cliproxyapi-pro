@@ -12,6 +12,13 @@
   padding: 16px 0 12px;
 }
 .dcpa-status-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dcpa-refresh-btn { margin-right: 8px; }
+.dcpa-refresh-btn[data-busy="true"] .dcpa-refresh-icon { animation: dcpa-spin 0.9s linear infinite; }
+@keyframes dcpa-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dcpa-refresh-btn[data-busy="true"] .dcpa-refresh-icon { animation: none; } }
+.dcpa-acct-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.dcpa-acct-error .dcpa-q-msg { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.dcpa-acct-error .dcpa-q-btn { flex: none; }
 .dcpa-acct-tabs { margin: 8px 0 4px; }
 .dcpa-tabbody { display: flex; flex-direction: column; }
 .dcpa-frow {

@@ -4,6 +4,18 @@
 
 All notable changes to this plugin. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+- **New Tool Name Repair (compat) switch on the Connection tab, off by default.** CPA renames the tools it sends to Claude to `mcp__<server>__<word>_<tool>`; when the model drops the prefix (writing `lawn_pwsh` for `pwsh`), DSH reports "unknown tool" and the turn costs an extra request. When on, such names in this account's model output are changed back to the real tool before DSH records or runs the call: only when the name is undeclared and dropping one leading word leaves exactly a declared tool; each repair is logged.
+
+### Changed
+- **Probe & Refresh moved out of the ⋯ menu and now sits right next to the account title.** When an account shows an error you no longer have to look for the refresh action inside a menu; its icon spins while probing. An account error also shows a **Probe again** button beside the message. The ⋯ menu keeps only **Delete Account**.
+
+### Fixed
+- **Switching to a model whose CPA catalog lists the max output equal to its context window (such as gemini-4-carbon-high's `1048576 / 1048576`) works again.** DSH reserves the whole max output inside the context window, so equal values left no room for messages and compaction failed with "leaving no message budget". Such a catalog value now counts as missing and is filled from online info or the default 64000; the max output written to a route always stays below its context window, Edit Parameters overrides included (falling back to the default, at most half the window, when needed).
+- **Image-heavy conversations no longer fail with "image dimensions exceed max allowed size for many-image requests".** The plugin's routes have no catalog width / height limits, so DSH shrank outgoing images by total pixels only (2048×2048) and a wide screenshot (such as 3840×1080) went out whole; once a request carried more than 20 images Anthropic rejected images over its side limit, and every later turn of that session failed. Each route now gets `requestImageMaxDimension: 2000` when it has none (supported from DSH 0.2.2-rc.5, detected from DSH's config schema; older versions get nothing), so outgoing images are at most 2000 px on their long side. DSH re-derives outgoing images from the saved attachments on every request, so history images are sent within the new limit too. Saved attachments are unchanged, and a value set on the route by hand is kept.
+
 ## 1.13.0 — 2026-12-14
 
 ### Changed (CPA v8 management API)

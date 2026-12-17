@@ -6,7 +6,7 @@
       mediaImageGroup: "生图模型",
       mediaVideoGroup: "生视频模型",
       mediaNone: "该账号的模型目录里没有识别到生图或生视频模型。",
-      mediaNoCatalog: "还没有读取到该账号的模型目录。请先在「连接」页连接 CPA，或从标题右侧的 ⋯ 菜单立即探测。",
+      mediaNoCatalog: "还没有读取到该账号的模型目录。请先在「连接」页连接 CPA，或点击标题右侧的「立即探测刷新」。",
       mediaEnabledLabel: "提供 {model} 用于生成",
       mediaKindFor: "{model} 的类型",
       mediaKindLabel: "类型",
