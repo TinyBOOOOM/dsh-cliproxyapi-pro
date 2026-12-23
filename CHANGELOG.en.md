@@ -4,7 +4,7 @@
 
 All notable changes to this plugin. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.15.0 — 2026-12-23
 
 ### Changed
 - **Quota now refreshes with actual use, so pages open in several places no longer keep querying upstream.** Previously, while any page was open, every account queried all its credentials every 30 minutes, and repeated **Refresh Quota** clicks across pages and buttons each started a full query. Now:
