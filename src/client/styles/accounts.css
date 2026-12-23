@@ -45,6 +45,7 @@
 .dcpa-inline .dcpa-q-input { flex: 1; }
 .dcpa-inline-narrow .dcpa-q-input { flex: 0 0 120px; }
 select.dcpa-q-input { appearance: auto; padding-right: 8px; }
+select.dcpa-q-input.dcpa-q-interval { flex: none; width: auto; min-width: 150px; }
 .dcpa-adv > summary {
   padding: 14px 0;
   font-size: 13px;

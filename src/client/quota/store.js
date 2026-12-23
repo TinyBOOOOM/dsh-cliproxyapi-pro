@@ -14,12 +14,26 @@
       let disposed = false;
       let seq = 0;
       let retryDelay = 0;
+      // Re-renders subscribers when the earliest manual-refresh cooldown ends.
+      let wake = null;
       const inflight = new Set();
 
       const emit = (patch) => {
         if (disposed) return;
         state = { ...state, ...patch };
         for (const fn of [...listeners]) fn();
+      };
+
+      const armWake = () => {
+        if (wake !== null) clearT(wake);
+        wake = null;
+        if (disposed) return;
+        const left = (state.data?.accounts ?? []).map((a) => quotaCooldownLeft(a)).filter((ms) => ms > 0);
+        if (left.length === 0) return;
+        wake = setT(() => {
+          wake = null;
+          emit({});
+        }, Math.min(...left) + 50);
       };
 
       const request = async (url, init) => {
@@ -61,6 +75,7 @@
           if (!disposed && mine === seq) {
             retryDelay = 0;
             emit({ data: body.quota ?? null, error: null, loading: false, loadedAt: Date.now() });
+            armWake();
           }
         } catch (error) {
           if (disposed) return;
@@ -84,6 +99,7 @@
           if (!disposed && mine === seq) {
             retryDelay = 0;
             emit({ data: body.quota ?? state.data, error: null, loading: false, loadedAt: Date.now() });
+            armWake();
           }
           emit({ busy: null, busyAccount: null });
           schedule();
@@ -120,6 +136,8 @@
           disposed = true;
           if (timer !== null) clearT(timer);
           timer = null;
+          if (wake !== null) clearT(wake);
+          wake = null;
           for (const c of inflight) c.abort();
           inflight.clear();
           listeners.clear();

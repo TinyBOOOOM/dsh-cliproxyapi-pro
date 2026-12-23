@@ -24,7 +24,7 @@ Tests live under `tests/<area>/*.test.mjs`: `host`, `media`, `quota`, `updater`,
 |---|---|
 | `tests/host/` | Config/state units, multi-account controller (`harness()` in `tests/helpers/host-harness.mjs`), connection tests, media catalog/routes, image/video jobs, video edit, agent tool and consent, interpretation, recommendations and online model info, DSH-version compatibility fakes (`dsh-0-3-compat.test.mjs`: sanitizer context renaming, `subagents.rootOf()`, Host admission) (activation fakes in `tests/helpers/host-mount.mjs`, `host-catalog.mjs`, `host-consent.mjs`; recorded catalogs in `tests/helpers/fixtures/` via `model-fixtures.mjs`) |
 | `tests/media/` | Media engine units (`tests/helpers/media-images.mjs`) |
-| `tests/quota/` | Quota helpers and controller (`tests/helpers/quota-harness.mjs`) |
+| `tests/quota/` | Quota helpers and controller (`tests/helpers/quota-harness.mjs`, deterministic: no jitter, no manual cooldown unless `manualCooldownMs` is given); refresh schedule in `controller-schedule.test.mjs`, turn tracker in `turns.test.mjs` |
 | `tests/updater/` | Updater preferences, SemVer, registries, package verification, downloads, update HTTP routes (`tests/helpers/updater-*.mjs`) |
 | `tests/client/` | Client rendering through the VM/Hook harness `tests/helpers/client-harness.mjs` (fixtures in `client-fixtures.mjs`), always against the generated `lib/client.js`; its `view` option injects window layout facts (`innerWidth` / `innerHeight`, `getComputedStyle`, listeners) for placement tests such as `info-tip.test.mjs` |
 

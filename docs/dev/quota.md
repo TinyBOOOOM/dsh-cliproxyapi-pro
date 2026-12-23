@@ -3,7 +3,7 @@
 # Quota engine
 
 - `lib/quota/`: `createQuotaController()` (fed by `controller.quotaAccounts()`: id, endpoint, owned `routes`, `pickerModels`) returns cached snapshots, refreshes stale accounts in the background, and never touches the management API without a key. Each snapshot also carries `sidebar` from the optional `deps.sidebar()` (the global `sidebarQuota` switch, read from account state by `lib/host/apply/quota-service.js`), so the page's sidebar entry learns it from its quota read.
-- Management 401/403 answers count per account (`authFailures`, persisted through `deps.authStore` in `<profileDir>/.dsh-cliproxyapi/quota-state.json` via `normalizeQuotaAuthState()` in `lib/quota/auth-state.js`, never a key); they do not lock the account out, and background / refresh-all attempts continue at the TTL until `AUTH_FAILURE_LIMIT` (3; CPA bans an address for 30 minutes after 5 bad keys), then stop. Only a success, a new or cleared key (`saveKey`) or `keyChanged(ref)` (`lib/host/apply/lifecycle.js` forwards `credentials/reference-updated`) resets the count; a manual `refresh(id)` tries once without resetting it, so another rejection stops again. Network errors neither count nor reset. Snapshots report `authFailures` / `authFailureLimit` / `authPaused`.
+- Management 401/403 answers count per account (`authFailures`, persisted through `deps.authStore` in `<profileDir>/.dsh-cliproxyapi/quota-state.json` via `normalizeQuotaAuthState()` in `lib/quota/auth-state.js`, never a key); they do not lock the account out, and background / refresh-all attempts continue at the timed interval until `AUTH_FAILURE_LIMIT` (3; CPA bans an address for 30 minutes after 5 bad keys), then stop. Only a success, a new or cleared key (`saveKey`) or `keyChanged(ref)` (`lib/host/apply/lifecycle.js` forwards `credentials/reference-updated`) resets the count; a manual `refresh(id)` tries once without resetting it, so another rejection stops again. Network errors neither count nor reset. Snapshots report `authFailures` / `authFailureLimit` / `authPaused`.
 - Every other cycle failure (network, timeout, HTTP, invalid response) locks the account out of background refresh and refresh-all (`lockedOut`, in memory) until `saveKey`, `keyChanged(ref)` or an account-specific manual refresh.
 - Failed credential quota probes are independently quarantined (`pausedCredentials`, safe model/error metadata only); background cycles and refresh-all skip their model reads, token downloads and upstream probes while healthy credentials continue.
 - Account-specific refresh and `saveKey` retry paused credentials; a failure pauses them again.
@@ -35,8 +35,19 @@ CPA v8 serves the maintained `/v8/management` contract beside the deprecated, fr
 - A rejected key (401 / 403) proves the route exists and never tries the other contract, so a wrong key still costs CPA's ban counter one request per cycle. Network, timeout and 5xx failures end the cycle as before.
 - An upgrade that drops v0 or a downgrade that drops v8 switches by itself on the next cycle (one extra 404); the switch is logged once (`uses the CPA management API v8`), and snapshots expose `managementApi` (`"v8"` / `"v0"`, shown as "Management API v8" in the quota tab).
 - Tests: `tests/quota/management-api.test.mjs`; `scenarioHandler({ api: "v0" | "both" | "v8" })` in `tests/helpers/quota-harness.mjs` fakes each server generation.
-- Never add probes that spend money (e.g. CPA's paid-xAI chat-completion health check); background refresh uses a 30-minute cache interval and never retries quarantined credentials automatically.
+- Never add probes that spend money (e.g. CPA's paid-xAI chat-completion health check); background refresh never retries quarantined credentials automatically.
 - When CPA adds a quota provider, compare against the management center first.
+
+## Refresh schedule
+
+Quota follows use, not open pages. Four triggers, all skipping disabled, keyless and paused (`lockedOut` / `authPaused`) accounts except where noted:
+
+- **After a task** (`lib/quota/turns.js`, `createTurnTracker()`, wired in `lib/host/apply/quota-service.js`): an `llm/stream` listener only calls `turns.request(options)` (session, route, model) and returns `next()` untouched — it never changes, delays or wraps the stream, and a throw in recording still reaches `next()`. `api-session/status(sessionId, false)` moves that session's usage to the owning accounts (route → account from `controller.quotaAccounts()`). An account refreshes once no other running session has used it (parent + subagents, parallel sessions), and no sooner than `QUOTA_TURN_MIN_INTERVAL_MS` (10 min) after its `lastAttemptAt` (any cycle); tasks finishing within the interval merge into one timer per account, which re-checks running sessions when it fires. Calls without `sessionId` (titles, compaction) are ignored; at most 500 open sessions are tracked. Goal rounds go idle between rounds, so the interval bounds them too. The plugin's own media `api-session/status` emissions only report idle when the agent is idle, so they end a task correctly.
+- **`refreshModels(id, models)`** probes only the credentials `matchCredentials()` maps the used models to in the last snapshot (`ctx.targets`); other credentials keep their previous result with only listing fields (status, models) updated. Without a snapshot, or when a model matches nothing, it runs a full cycle. A model-scoped cycle updates `lastAttemptAt` but not `lastFullAt`.
+- **Timed** (`snapshot()`, i.e. only while a page reads status): a full cycle when `now - lastFullAt ≥ autoRefreshMs() × jitter`, where `autoRefreshMs` is the global `quotaRefreshMinutes` (default 180, `0` = off, 30–1440 accepted; `QUOTA_TTL_MS` is the 3-hour default) and `jitter` is re-rolled in `1 ± QUOTA_TTL_JITTER` (10%) after each full cycle. With `0`, an account never read is still read once.
+- **Manual** `refresh(id?)`: ignored while `cooldownUntil` (`lastAttemptAt + QUOTA_MANUAL_COOLDOWN_MS`, 2 min; reported on snapshot accounts) is in the future — this bounds every tab and button at once. `saveKey` is not held back. `keyChanged(ref)` clears `lastFullAt`, so the next status read refreshes.
+
+Persistence: `quota-state.json` is `version: 2` — `accounts` (auth failure counts, as v1) plus `cache[id] = { attemptedAt, fullAt?, origin?, fetchedAt?, credentials? }`. `normalizeQuotaAuthState()` reads v1 losslessly, drops invalid entries, and restores credentials with `autoRefreshPaused: false` (pauses stay in memory). A restored snapshot makes the account `state: "ok"` with no cycle until a trigger fires. A stored `origin` different from the account's current management origin drops the snapshot and times, so the new server is read at once. Clearing the key removes the cache entry; removing the account removes both entries. Snapshots and the cache never hold keys or upstream tokens.
 
 ## Module map
 
@@ -44,7 +55,9 @@ CPA v8 serves the maintained `/v8/management` contract beside the deprecated, fr
 
 | Module | Owns |
 |---|---|
-| `constants.js` | Timing (`QUOTA_TTL_MS`), upstream endpoints, provider labels |
+| `constants.js` | Timing (`QUOTA_TTL_MS`, `QUOTA_TTL_JITTER`, `QUOTA_MANUAL_COOLDOWN_MS`, `QUOTA_TURN_MIN_INTERVAL_MS`), upstream endpoints, provider labels |
+| `auth-state.js` | `normalizeQuotaAuthState()`: persisted `quota-state.json` v2 (auth failure counts, cached snapshots), `AUTH_FAILURE_LIMIT` |
+| `turns.js` | `createTurnTracker()`: per-session route/model usage, one refresh per finished task, minimum-interval merging |
 | `helpers.js` | Value normalization, quota windows, safe credential metadata |
 | `management.js` | `managementOrigin()`, `managementKeyRef()`, `MANAGEMENT_APIS` (v8 / v0 route sets), `listCredentials()` contract negotiation, bounded management HTTP and model reads |
 | `parsers.js` | Upstream payloads → windows and plans (`groupedQuotaWindows()`) |
@@ -53,4 +66,4 @@ CPA v8 serves the maintained `/v8/management` contract beside the deprecated, fr
 | `probes/google.js` | antigravity, gemini-cli (Code Assist loading, fallback order) |
 | `probes/billing.js` | kimi, meta, xai, devin |
 | `probes/plugin.js` | `pluginProbe` → v8 `POST /v8/management/plugins/<quota_plugin_id>/quota` or v0 `POST /v0/management/quota/fetch`; `quotaPluginId()` |
-| `controller.js` | `createQuotaController()`: cycles, quarantine (`pausedCredentials`), generation fencing, snapshots |
+| `controller.js` | `createQuotaController()`: full and model-scoped cycles, timed / manual / after-task triggers, cooldown, persisted snapshot restore, quarantine (`pausedCredentials`), generation fencing, snapshots |

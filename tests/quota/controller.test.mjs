@@ -273,8 +273,8 @@ describe("quota controller", () => {
     assert.equal(JSON.stringify(snap).includes(UPSTREAM_TOKEN), false);
   });
 
-  it("uses a conservative thirty-minute automatic interval", () => {
-    assert.equal(QUOTA_TTL_MS, 30 * 60 * 1000);
+  it("uses a conservative three-hour automatic interval", () => {
+    assert.equal(QUOTA_TTL_MS, 3 * 60 * 60 * 1000);
   });
 
   it("refreshes in the background from snapshot only when stale", async () => {

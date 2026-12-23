@@ -258,7 +258,8 @@ describe("quota client", () => {
       await flushClient();
       const tree = h.rerender("CpaSettingsPanel", { t });
       assert.equal(tree.children[0].type, h.SidebarQuotaSwitch, "first row of the section, above the account bar");
-      assert.equal(tree.children[1].props.className, "dcpa-acct-bar");
+      assert.equal(tree.children[1].type, h.QuotaIntervalRow, "the timed quota refresh interval follows it");
+      assert.equal(tree.children[2].props.className, "dcpa-acct-bar");
       const sw = nodes(tree.children[0].type(tree.children[0].props), (n) => n.props?.role === "switch")[0];
       assert.equal(sw.props["aria-label"], "在侧边栏显示额度");
       assert.equal(sw.props["aria-checked"], true);
@@ -339,7 +340,7 @@ describe("quota client", () => {
     assert.ok(content(h.QuotaBadge({ t, directory, store, sessionId: "s2", placement: "hero", presence })).includes("90%"), "other sessions unaffected");
   });
 
-  it("explains the 30-minute policy and account/credential pauses in both languages", () => {
+  it("explains the refresh policy and account/credential pauses in both languages", () => {
     for (const language of ["zh", "en"]) {
       const h = clientHarness();
       const t = (key) => h[language][key] ?? key;
@@ -361,7 +362,7 @@ describe("quota client", () => {
       assert.ok(!content(tree).includes(account.error));
       assert.equal(button(tree, t("qRefresh")).props.disabled, false, "manual retry remains available");
       assert.ok(nodes(tree, (n) => n.props.text === t("qRefreshPolicy")).length > 0);
-      assert.match(t("qRefreshPolicy"), /30/);
+      assert.match(t("qRefreshPolicy"), language === "zh" ? /任务结束后.*10 分钟.*3 小时.*2 分钟/ : /task.*10 minutes.*3 hours.*2 minutes/);
       assert.match(t("qRefreshPolicy"), language === "zh" ? /插件内存.*插件重启.*刷新页面不会清除/ : /plugin memory.*plugin restart.*reloading the page does not clear/);
       const row = nodes(tree, (n) => n.props.cred?.id === cred.id)[0];
       const renderedRow = row.type(row.props);
@@ -565,5 +566,73 @@ describe("quota client", () => {
     assert.equal(timers.size, 0, "no polling without subscribers");
     store.dispose();
   });
-});
 
+  it("offers the timed refresh interval as an all-account choice", () => {
+    for (const language of ["zh", "en"]) {
+      const h = clientHarness();
+      const t = (key) => h[language][key] ?? key;
+      const chosen = [];
+      const row = h.QuotaIntervalRow({ t, value: 180, busy: false, onChange: (n) => chosen.push(n) });
+      const select = nodes(row, (n) => n.type === "select")[0];
+      assert.equal(select.props.value, "180");
+      const labels = nodes(select, (n) => n.type === "option").map((o) => [o.props.value, content(o)]);
+      assert.deepEqual(labels.map(([v]) => v), ["60", "180", "360", "720", "1440", "0"]);
+      assert.equal(labels[1][1], h[language].qIntervalHours.replace("{n}", "3"));
+      assert.equal(labels[5][1], h[language].qIntervalOff);
+      select.props.onChange({ target: { value: "0" } });
+      assert.deepEqual(chosen, [0]);
+      const custom = nodes(h.QuotaIntervalRow({ t, value: 45, busy: true, onChange() {} }), (n) => n.type === "select")[0];
+      assert.equal(custom.props.disabled, true);
+      assert.equal(content(nodes(custom, (n) => n.type === "option")[0]), h[language].qIntervalMinutes.replace("{n}", "45"), "a hand-set value stays selectable");
+      assert.equal(h.QuotaIntervalRow({ t, value: undefined, busy: false, onChange() {} }).children[1].children[0].props.value, "180");
+    }
+  });
+
+  it("holds the refresh buttons back while the host's manual cooldown runs", async () => {
+    const h = sideHarness();
+    const t = (key) => h.zh[key] ?? key;
+    assert.equal(h.quotaCooldownLeft({ cooldownUntil: new Date(Date.now() + 60_000).toISOString() }) > 0, true);
+    assert.equal(h.quotaCooldownLeft({ cooldownUntil: new Date(Date.now() - 1).toISOString() }), 0);
+    assert.equal(h.quotaCooldownLeft({}), 0);
+    const data = structuredClone(quotaData);
+    const store = { getSnapshot: () => ({ data, loading: false, error: null, busy: null }), subscribe: () => () => {}, load: async () => {}, refresh: async () => ({ ok: true }) };
+    data.accounts[0].cooldownUntil = new Date(Date.now() + 60_000).toISOString();
+    let refresh = button(h.QuotaPanel({ t, store, accountId: "default" }), t("qRefresh"));
+    assert.equal(refresh.props.disabled, true);
+    assert.equal(refresh.props.title, h.zh.qCooldownHint);
+    h.flushEffects();
+    nodes(h.rerender("SidebarQuota", { t, store }), (n) => n.type === "button")[0].props.onClick();
+    h.flushEffects();
+    const peek = h.rerender("SidebarQuota", { t, store });
+    const entry = nodes(peek, (n) => typeof n.type === "function" && n.props?.account?.accountId === "default")[0];
+    const sideButtons = nodes(entry.type(entry.props), (n) => n.type === "button" && n.children.includes(t("qRefresh")));
+    assert.equal(sideButtons[0].props.disabled, true, "the sidebar peek follows the same cooldown");
+    delete data.accounts[0].cooldownUntil;
+    refresh = button(h.QuotaPanel({ t, store, accountId: "default" }), t("qRefresh"));
+    assert.equal(refresh.props.disabled, false);
+    assert.equal(refresh.props.title, undefined);
+
+    // The store re-renders its subscribers when the cooldown ends.
+    const timers = new Map(); let id = 0;
+    const cooling = structuredClone(quotaData);
+    cooling.accounts[0].cooldownUntil = new Date(Date.now() + 1000).toISOString();
+    const live = h.createQuotaStore({
+      fetch: async () => new Response(JSON.stringify({ ok: true, quota: cooling })),
+      setTimeout: (fn, ms) => { timers.set(++id, { fn, ms }); return id; },
+      clearTimeout: (k) => timers.delete(k),
+    });
+    let renders = 0;
+    live.subscribe(() => renders++);
+    await flushClient(); await flushClient();
+    const delays = [...timers.values()].map((x) => x.ms).sort((a, b) => a - b);
+    assert.equal(delays.length, 2, "the next poll and the cooldown wake");
+    assert.ok(delays[0] > 0 && delays[0] <= 1050);
+    const before = renders;
+    const [wakeKey, wakeTimer] = [...timers].find(([, x]) => x.ms === delays[0]);
+    timers.delete(wakeKey);
+    wakeTimer.fn();
+    assert.equal(renders, before + 1);
+    live.dispose();
+    assert.equal(timers.size, 0);
+  });
+});

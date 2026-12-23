@@ -100,7 +100,8 @@
                 {
                   type: "button",
                   className: "dcpa-q-btn",
-                  disabled: snap.busy !== null || account.refreshing === true,
+                  disabled: snap.busy !== null || account.refreshing === true || quotaCooldownLeft(account) > 0,
+                  title: quotaCooldownLeft(account) > 0 ? t("qCooldownHint") : undefined,
                   onClick: () => void store?.refresh(account.accountId),
                 },
                 refreshing ? t("qRefreshing") : t("qRefresh")

@@ -50,10 +50,10 @@
 - Every list/keyed slot registration goes through `registerListEntry()`: DSH rejects a duplicate id/key at the same priority, and a hot reload may overlap activations, so it retries one priority lower with the same id/key.
   - Each activation owns its own `<style>` element.
   - Never share DOM/registrations between activations.
-- One page-wide `createQuotaStore()` (`sharedQuota`) polls `quota/status` only while subscribed (60 s; 4 s while the host reports `refreshing`) and is disposed with the activation.
+- One page-wide `createQuotaStore()` (`sharedQuota`) polls `quota/status` only while subscribed (60 s; 4 s while the host reports `refreshing`) and is disposed with the activation. Reading status never forces an upstream query (the host decides; see [quota refresh schedule](quota.md#refresh-schedule)). Every manual **Refresh Quota** button (Quota tab, sidebar peek, composer badge) is disabled with a `qCooldownHint` tooltip while the account's `cooldownUntil` lies ahead; the store arms one timer for the earliest cooldown end and re-renders subscribers then (cleared on dispose).
   - Consecutive status failures override stale `refreshing` with 60 / 120 / 240 / 300 s backoff; an accepted successful GET or mutation resets it.
   - Account/credential failures show localized automatic-refresh-paused guidance.
-- `settings.section` (id `SETTINGS_SECTION_ID` = `cliproxyapi`, like dshmarket's `market` section): `CpaSettingsPanel` owns account server data and notices, and starts with the all-account `SidebarQuotaSwitch`; `AccountPanel` drafts reload when `rev` changes (save, discard, account switch).
+- `settings.section` (id `SETTINGS_SECTION_ID` = `cliproxyapi`, like dshmarket's `market` section): `CpaSettingsPanel` owns account server data and notices, and starts with the all-account `SidebarQuotaSwitch` and `QuotaIntervalRow` (global `quotaRefreshMinutes`, a globals-only save that never bumps `rev`); `AccountPanel` drafts reload when `rev` changes (save, discard, account switch).
   - It contains no update UI.
   - The section has no icon field; the shell shows its default glyph.
   - Do not patch the nav DOM to add one (dshmarket does; it breaks the "no DOM writes outside the component" rule).
@@ -92,7 +92,7 @@ To change the client: edit `src/client/**`, run `npm run build:client`, then `np
 | `settings/account-panel*.part.js` | `AccountPanel` (Connection / Models / Generation / Quota tabs) |
 | `settings/page.js` | `CpaSectionPage` |
 | `media/helpers.js`, `media/panel.js` | `MediaPanel` and its helpers |
-| `quota/helpers.js`, `quota/store.js`, `quota/panel.js`, `quota/badge.js`, `quota/sidebar.js` | `summarizeModelQuota()`, `createQuotaStore()`, `QuotaPanel`, `QuotaBadge`, `SidebarQuota`, `SidebarQuotaSwitch`, `saveSidebarQuota()` |
+| `quota/helpers.js`, `quota/store.js`, `quota/panel.js`, `quota/badge.js`, `quota/sidebar.js`, `quota/schedule.js` | `summarizeModelQuota()`, `quotaCooldownLeft()`, `createQuotaStore()`, `QuotaPanel`, `QuotaBadge`, `SidebarQuota`, `SidebarQuotaSwitch`, `saveSidebarQuota()`, `QuotaIntervalRow` |
 | `core/presence.js` | Composer/hero presence, `useDirectory()`, clock hooks |
 | `core/peek.js` | `useAnchoredPeek()`, `placePeek()`, `useDismissPeek()`: peek placement inside a transformed containing block and dismissal |
 | `media/chip.js` | `MediaChip` |

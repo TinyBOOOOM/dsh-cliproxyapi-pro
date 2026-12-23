@@ -73,7 +73,7 @@ describe("quota controller", () => {
       await h.controller.refresh("default");
       h.controller.dispose();
     }
-    assert.equal(stored.version, 1);
+    assert.equal(stored.version, 2);
     assert.equal(stored.accounts.default.authFailures, AUTH_FAILURE_LIMIT);
     assert.equal(stored.accounts.default.errorCode, "unauthorized");
     assert.equal(JSON.stringify(stored).includes(FAKE_KEY), false);
@@ -94,7 +94,7 @@ describe("quota controller", () => {
     snap = await next.controller.snapshot();
     await new Promise((r) => setImmediate(r));
     assert.equal(next.calls.length, 1);
-    assert.deepEqual(normalizeQuotaAuthState({ accounts: { "bad id": { authFailures: 2 }, ok: { authFailures: 0 } } }), { version: 1, accounts: {} });
+    assert.deepEqual(normalizeQuotaAuthState({ accounts: { "bad id": { authFailures: 2 }, ok: { authFailures: 0 } } }), { version: 2, accounts: {}, cache: {} });
   });
 
   it("a changed management key also lifts a failed-cycle lockout", async () => {

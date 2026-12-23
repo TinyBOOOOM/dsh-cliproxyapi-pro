@@ -1,7 +1,7 @@
 // @client-source Account settings section state and actions.
     /**
-     * The CLIProxyAPI settings section: the all-account sidebar-quota switch,
-     * one account bar for every tab, then the
+     * The CLIProxyAPI settings section: the all-account sidebar-quota switch
+     * and timed quota refresh interval, one account bar for every tab, then the
      * selected account's header, its 连接 / 模型 / 额度 tabs and one save bar.
      * Owns the account server data; the add-account form creates an account only
      * when the user connects it.
@@ -148,6 +148,12 @@
           setData(await saveSidebarQuota(next));
           setNotice({ tone: "ok", text: next ? t("qSideOnToast") : t("qSideOffToast") });
         });
+      // A globals-only save: drafts stay, so `rev` is not bumped.
+      const changeQuotaInterval = (minutes) =>
+        void run("patch", async () => {
+          setData(await postJson(API.save, { quotaRefreshMinutes: minutes }));
+          setNotice({ tone: "ok", text: t("qIntervalSavedToast") });
+        });
 
       const showAdd = adding || (!loading && data !== null && accounts.length === 0);
 
@@ -157,6 +163,9 @@
         // All-account settings that are not part of any account draft.
         data !== null
           ? h(SidebarQuotaSwitch, { t, on: data.global?.sidebarQuota !== false, busy: busy !== null, onToggle: toggleSidebarQuota })
+          : null,
+        data !== null
+          ? h(QuotaIntervalRow, { t, value: data.global?.quotaRefreshMinutes, busy: busy !== null, onChange: changeQuotaInterval })
           : null,
         h(
           "div",

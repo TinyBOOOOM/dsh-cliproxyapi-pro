@@ -4,6 +4,14 @@
 
 All notable changes to this plugin. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+- **Quota now refreshes with actual use, so pages open in several places no longer keep querying upstream.** Previously, while any page was open, every account queried all its credentials every 30 minutes, and repeated **Refresh Quota** clicks across pages and buttons each started a full query. Now:
+  - **Refresh after a task**: the plugin only notes which model of which account each session used (the request is not changed) and refreshes the account once the session goes from running to idle, querying only the credentials serving the models used. When a task and its subagents, or several sessions running at once, use the same account, it refreshes once after all of them finish; an account refreshes at most once every 10 minutes, and tasks finishing in between are merged into one refresh.
+  - **Timed refresh is now a fallback, every 3 hours by default**: a new all-account **Timed Quota Refresh** at the top of **Settings → CLIProxyAPI** (1 / 3 / 6 / 12 / 24 hours or Off, stored in the new global `state.json` field `quotaRefreshMinutes`); each interval is randomly up to 10% earlier or later so accounts and DSH instances do not query at the same moment.
+  - **Manual refresh cooldown**: an account refreshes at most once every 2 minutes, shared by all pages and buttons; the button is unavailable meanwhile.
+  - **Results kept on disk**: the last query times and quota results are written to `.dsh-cliproxyapi/quota-state.json` (now `version: 2`; older files read as is; no keys), so reloading the page, reloading the plugin or restarting DSH shows the last result without querying again at once; when an account moves to another CPA address, the old result is dropped.
 ## 1.14.0 — 2026-12-17
 
 ### Added

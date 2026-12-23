@@ -7,7 +7,7 @@
 | Host plugin (Cordis, ESM) | `lib/index.js` — exports `name`, `inject`, `apply` |
 | Web UI client module | `lib/client.js` — account/model page in the `settings.section` slot (Settings left nav, id `cliproxyapi`); update-only page in `plugins.bundle.config` and, on DSH before 0.2.2-rc.3, `settings.plugins.tab` |
 | Offline updater (internal ESM) | `lib/updater/` — preferences, channel/region checks, verified offline package downloads; never installs |
-| Quota engine (internal ESM) | `lib/quota/` — CPA management API, v8 contract preferred with automatic v0 fallback (credentials, per-credential models, upstream quota via api-call), 30-minute cache, model → credential matching; management keys only through credentials refs `CLI_PROXY_MANAGEMENT_KEY[_<ID>]` |
+| Quota engine (internal ESM) | `lib/quota/` — CPA management API, v8 contract preferred with automatic v0 fallback (credentials, per-credential models, upstream quota via api-call), refresh after finished tasks / timed (default 3 h) / manual with cooldown, snapshot persisted in `quota-state.json`, model → credential matching; management keys only through credentials refs `CLI_PROXY_MANAGEMENT_KEY[_<ID>]` |
 | Quota HTTP routes | `/api/dsh-cliproxyapi/quota/{status,refresh,save}` |
 | Media engine (internal ESM) | `lib/media/` — chat / image / video classification, `media-settings.json` preferences, `media-sessions.json` per-session picks, run records and recent outputs, `media-jobs.json` video jobs, image generation / editing, video submit / poll / download, output files, read-only diagnostic (design: `docs/design/media-generation.md`, repository only) |
 | Media HTTP routes | `/api/dsh-cliproxyapi/media/{status,save,diagnose,session,session/save,file,command,confirm}` |
@@ -51,7 +51,7 @@ The Host entry `lib/index.js` only re-exports; behavior lives in these modules (
 | `lib/host/apply/state.js` | State migration on activation, route seeding, fresh reads |
 | `lib/host/apply/controller.js` | Credentials, media preferences, online model info, account controller, refresh scheduling, `system-prompt/assemble` prompt-sanitizing waterfall, `llm/stream` tool-name repair waterfall |
 | `lib/host/apply/updates.js` | Update preferences, `createPluginUpdater()` wiring, startup / 6-hour schedule |
-| `lib/host/apply/quota-service.js` | `createQuotaController()` wiring |
+| `lib/host/apply/quota-service.js` | `createQuotaController()` wiring (`quota-state.json` store, `quotaRefreshMinutes`), `createTurnTracker()` with its read-only `llm/stream` recorder and `api-session/status` listener |
 | `lib/host/apply/media-service.js` | Media status/save, generation choices, `sessionView()`, session picks, `byteRange()` |
 | `lib/host/apply/references.js` | `readReference()` and request-image fitting |
 | `lib/host/apply/interpret.js` | `sessionChatTarget()`, `interpretParams()` |

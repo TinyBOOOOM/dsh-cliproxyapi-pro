@@ -20,7 +20,7 @@ export async function settledRun(m, sessionId, commandId) {
   throw new Error("the run did not settle");
 }
 
-export function mountPlugin({ state, fetchImpl, extraServices = {}, files = {}, dir: reuseDir, generation = true, piAiSchema }) {
+export function mountPlugin({ state, fetchImpl, extraServices = {}, files = {}, dir: reuseDir, generation = true, piAiSchema, credentials = {} }) {
   const dir = reuseDir ?? mkdtempSync(join(tmpdir(), "cpa-mount-"));
   const stateDir = join(dir, ".dsh-cliproxyapi");
   mkdirSync(stateDir, { recursive: true });
@@ -34,7 +34,7 @@ export function mountPlugin({ state, fetchImpl, extraServices = {}, files = {}, 
   }
   for (const [name, content] of Object.entries(files)) writeFileSync(join(stateDir, name), typeof content === "string" ? content : JSON.stringify(content));
   const providers = {};
-  const creds = { CLI_PROXY_API_KEY: "key-a" };
+  const creds = { CLI_PROXY_API_KEY: "key-a", ...credentials };
   const disposers = [];
   const effects = new Map();
   const tools = [];

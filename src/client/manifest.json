@@ -58,6 +58,7 @@
   "settings/page.js",
   "quota/badge.js",
   "quota/sidebar.js",
+  "quota/schedule.js",
   "media/chip.js",
   "chat/tool-id.js",
   "media/confirmation-dock.js",

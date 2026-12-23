@@ -53,6 +53,15 @@
       return PROVIDER_NAMES[key] ?? (key === "" ? t("qProviderOther") : key);
     }
 
+    /**
+     * Milliseconds until the host accepts a manual refresh of this account
+     * again (its `cooldownUntil`), 0 when it would run now.
+     */
+    function quotaCooldownLeft(account, now = Date.now()) {
+      const until = Date.parse(account?.cooldownUntil ?? "");
+      return Number.isFinite(until) && until > now ? until - now : 0;
+    }
+
     function quotaErrorText(t, account) {
       const key = QUOTA_ERROR_KEYS[account?.errorCode];
       if (key === undefined) return null;

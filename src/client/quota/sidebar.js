@@ -74,6 +74,7 @@
       const credentials = Array.isArray(account.credentials) ? [...account.credentials].sort(sidebarCredentialOrder) : [];
       const errorText = quotaErrorText(t, account);
       const refreshing = account.refreshing === true || (snap.busy === "refresh" && snap.busyAccount === account.accountId);
+      const cooling = quotaCooldownLeft(account) > 0;
       const loadingFirst = account.fetchedAt === undefined && errorText === null;
       return h(
         "section",
@@ -113,7 +114,8 @@
             {
               type: "button",
               className: "dcpa-q-btn",
-              disabled: snap.busy !== null || refreshing,
+              disabled: snap.busy !== null || refreshing || cooling,
+              title: cooling ? t("qCooldownHint") : undefined,
               onClick: () => void store?.refresh(account.accountId),
             },
             refreshing ? t("qRefreshing") : t("qRefresh")

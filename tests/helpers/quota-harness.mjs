@@ -44,6 +44,10 @@ function harness(options = {}) {
     logger: { warn: (m) => logs.push(m), info: (m) => logs.push(m), debug: (m) => logs.push(m) },
     timeoutMs: options.timeoutMs ?? 2000,
     concurrency: options.concurrency,
+    // Deterministic: no interval jitter, and no manual cooldown unless a test asks for one.
+    random: () => 0.5,
+    manualCooldownMs: options.manualCooldownMs ?? 0,
+    ...(options.autoRefreshMs === undefined ? {} : { autoRefreshMs: options.autoRefreshMs }),
     ...(options.authStore === undefined ? {} : { authStore: options.authStore }),
   });
   return {

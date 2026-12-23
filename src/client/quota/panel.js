@@ -234,6 +234,7 @@
 
       const errorText = account ? quotaErrorText(t, account) : null;
       const refreshing = account?.refreshing === true || (snap.busy === "refresh" && snap.busyAccount === account?.accountId);
+      const cooling = quotaCooldownLeft(account) > 0;
       const shown = groups.reduce((n, [, list]) => n + list.length, 0);
 
       return h(
@@ -360,7 +361,14 @@
                 { className: "dcpa-q-actions" },
                 h(
                   "button",
-                  { type: "button", className: "dcpa-q-btn", "data-variant": "outline", disabled: busy || refreshing, onClick: () => void store.refresh(account.accountId) },
+                  {
+                    type: "button",
+                    className: "dcpa-q-btn",
+                    "data-variant": "outline",
+                    disabled: busy || refreshing || cooling,
+                    title: cooling ? t("qCooldownHint") : undefined,
+                    onClick: () => void store.refresh(account.accountId),
+                  },
                   t("qRefresh")
                 )
               )
